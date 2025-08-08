@@ -1,54 +1,52 @@
-import dash
-from dash import html, dcc
 import pandas as pd
+import dash
+from dash import dcc, html, Input, Output
 import plotly.express as px
 
-# Load the processed sales data
-df = pd.read_csv('data/processed_sales.csv')
-
-# Convert 'date' column to datetime
-df['date'] = pd.to_datetime(df['date'])
-
-# Group by date to get total sales
-df_grouped = df.groupby('date')['sales'].sum().reset_index()
-
-# Create line chart
-fig = px.line(df_grouped, x='date', y='sales', title='Total Daily Sales Over Time')
-fig.update_layout(
-    xaxis_title='Date',
-    yaxis_title='Sales ($)',
-    shapes=[
-        dict(
-            type="line",
-            x0="2021-01-15", x1="2021-01-15",
-            y0=0, y1=df_grouped['sales'].max(),
-            line=dict(color="Red", dash="dash"),
-        )
-    ],
-    annotations=[
-        dict(
-            x='2021-01-15',
-            y=df_grouped['sales'].max(),
-            xref='x', yref='y',
-            text="Price Increase",
-            showarrow=True,
-            arrowhead=1
-        )
-    ]
-)
+# Load cleaned CSV (replace with your actual file name)
+df = pd.read_csv("data/cleaned_sales_data.csv", parse_dates=['date'])
 
 # Create Dash app
 app = dash.Dash(__name__)
-app.title = "Sales Visualiser"
 
-app.layout = html.Div(children=[
-    html.H1(children='Soul Foods Sales Visualiser'),
-    html.P(children='Sales over time. Pink Morsel price increased on Jan 15, 2021.'),
-    dcc.Graph(
-        id='sales-line-chart',
-        figure=fig
-    )
+# Layout
+app.layout = html.Div([
+    html.H1("Pink Morsel Sales", style={'textAlign': 'center'}),
+
+    # Radio Buttons
+    dcc.RadioItems(
+        id='region-radio',
+        options=[
+            {'label': 'All', 'value': 'all'},
+            {'label': 'North', 'value': 'north'},
+            {'label': 'East', 'value': 'east'},
+            {'label': 'South', 'value': 'south'},
+            {'label': 'West', 'value': 'west'}
+        ],
+        value='all',
+        labelStyle={'display': 'inline-block', 'margin-right': '10px'}
+    ),
+
+    dcc.Graph(id='sales-graph')
 ])
 
+# Callback to update chart
+@app.callback(
+    Output('sales-graph', 'figure'),
+    Input('region-radio', 'value')
+)
+def update_graph(selected_region):
+    if selected_region == 'all':
+        filtered_df = df
+    else:
+        filtered_df = df[df['region'] == selected_region]
+
+    # Aggregate sales by date
+    daily_sales = filtered_df.groupby('date')['sales'].sum().reset_index()
+    fig = px.line(daily_sales, x='date', y='sales', title=f"Sales in {selected_region.title()}")
+    return fig
+
+# Run app
 if __name__ == '__main__':
     app.run(debug=True)
+
